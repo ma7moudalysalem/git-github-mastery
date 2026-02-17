@@ -1,0 +1,60 @@
+name: Auto Label Issues
+
+on:
+  issues:
+    types: [opened, edited]
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+
+    steps:
+      - name: Apply label based on issue title
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = context.payload.issue.title.toLowerCase();
+            const number = context.payload.issue.number;
+            const { owner, repo } = context.repo;
+
+            let label = null;
+
+            if (title.startsWith('[correction]') || title.includes('typo') || title.includes('error') || title.includes('wrong')) {
+              label = 'correction';
+            } else if (title.startsWith('[suggestion]') || title.includes('suggest') || title.includes('add') || title.includes('improve')) {
+              label = 'enhancement';
+            } else if (title.startsWith('[question]') || title.includes('how') || title.includes('why') || title.includes('what') || title.includes('?')) {
+              label = 'question';
+            }
+
+            if (label) {
+              try {
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: number,
+                  labels: [label],
+                });
+              } catch (e) {
+                // Label may not exist yet — create it first
+                const labelColors = {
+                  correction: 'e11d48',
+                  enhancement: '3a7ec8',
+                  question: '1b3a6b',
+                };
+                await github.rest.issues.createLabel({
+                  owner,
+                  repo,
+                  name: label,
+                  color: labelColors[label],
+                });
+                await github.rest.issues.addLabels({
+                  owner,
+                  repo,
+                  issue_number: number,
+                  labels: [label],
+                });
+              }
+            }
